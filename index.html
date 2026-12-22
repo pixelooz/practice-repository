@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>LeetCode Pattern Tracker</title>
+        <style>
+            :root {
+                --bg: #0d1117;
+                --surface: #161b22;
+                --border: #30363d;
+                --text: #e6edf3;
+                --muted: #8b949e;
+                --link: #58a6ff;
+                --easy: #3fb950;
+                --medium: #d29922;
+                --hard: #f85149;
+                --s-none-bg: #21262d;
+                --s-none-fg: #8b949e;
+                --s-done-bg: #132e1d;
+                --s-done-fg: #3fb950;
+                --s-review-bg: #2d220a;
+                --s-review-fg: #e3b341;
+                --s-redo-bg: #321518;
+                --s-redo-fg: #f85149;
+            }
+
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--text);
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+                font-size: 14px;
+                line-height: 1.45;
+            }
+
+            .wrap {
+                max-width: 1180px;
+                margin: 0 auto;
+                padding: 20px 16px 60px;
+            }
+
+            header {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 12px;
+                margin-bottom: 14px;
+            }
+
+            h1 {
+                margin: 0;
+                font-size: 18px;
+                font-weight: 600;
+            }
+
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: center;
+            }
+
+            button,
+            select,
+            input[type="search"] {
+                background: var(--surface);
+                color: var(--text);
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                padding: 6px 10px;
+                font-size: 13px;
+                font-family: inherit;
+            }
+
+            button {
+                cursor: pointer;
+            }
+            button:hover,
+            select:hover {
+                border-color: #58a6ff88;
+            }
+
+            .stats {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 14px;
+                align-items: center;
+                padding: 10px 12px;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                margin-bottom: 12px;
+                font-size: 13px;
+            }
+
+            .bar {
+                flex: 1 1 180px;
+                height: 8px;
+                background: #21262d;
+                border-radius: 99px;
+                overflow: hidden;
+                display: flex;
+            }
+            .bar > span {
+                height: 100%;
+                transition: width 0.2s;
+            }
+            .bar-done {
+                background: var(--easy);
+            }
+            .bar-review {
+                background: var(--medium);
+            }
+            .bar-redo {
+                background: var(--hard);
+            }
+
+            .controls {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 12px;
+                align-items: center;
+            }
+
+            .controls input[type="search"] {
+                flex: 1 1 200px;
+            }
+
+            label.toggle {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                font-size: 13px;
+                color: var(--muted);
+                cursor: pointer;
+                user-select: none;
+                padding: 4px 6px;
+            }
+
+            .table-wrap {
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                overflow-x: auto;
+                background: var(--surface);
+            }
+
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+
+            th,
+            td {
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--border);
+                text-align: left;
+                vertical-align: middle;
+            }
+
+            th {
+                font-size: 12px;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: var(--muted);
+                background: #12171e;
+                position: sticky;
+                top: 0;
+            }
+
+            tr:last-child td {
+                border-bottom: none;
+            }
+            tr:hover td {
+                background: #1c2128;
+            }
+
+            .rank {
+                color: var(--muted);
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+                width: 58px;
+            }
+
+            .prob-cell a {
+                color: var(--link);
+                text-decoration: none;
+                font-weight: 500;
+            }
+            .prob-cell a:hover {
+                text-decoration: underline;
+            }
+
+            .cat-inline {
+                color: var(--muted);
+                font-size: 12.5px;
+            }
+
+            .tier-word {
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: var(--muted);
+                margin-right: 6px;
+                padding: 1px 5px;
+                border: 1px solid var(--border);
+                border-radius: 4px;
+            }
+
+            .blind .cat-col {
+                visibility: hidden;
+            }
+
+            .diff-Easy {
+                color: var(--easy);
+                font-weight: 500;
+            }
+            .diff-Medium {
+                color: var(--medium);
+                font-weight: 500;
+            }
+            .diff-Hard {
+                color: var(--hard);
+                font-weight: 500;
+            }
+
+            .asked {
+                color: var(--muted);
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+
+            .status-select {
+                font-weight: 600;
+                font-size: 12px;
+                padding: 4px 8px;
+                border-radius: 99px;
+                cursor: pointer;
+            }
+            .status-none {
+                background: var(--s-none-bg);
+                color: var(--s-none-fg);
+                border-color: var(--border);
+            }
+            .status-done {
+                background: var(--s-done-bg);
+                color: var(--s-done-fg);
+                border-color: #23863666;
+            }
+            .status-review {
+                background: var(--s-review-bg);
+                color: var(--s-review-fg);
+                border-color: #9e6a0366;
+            }
+            .status-redo {
+                background: var(--s-redo-bg);
+                color: var(--s-redo-fg);
+                border-color: #f8514966;
+            }
+
+            .msg {
+                padding: 24px;
+                text-align: center;
+                color: var(--muted);
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header>
+                <h1>LeetCode Pattern Tracker</h1>
+                <div class="actions">
+                    <button id="btn-export" title="Download progress as JSON">Export JSON</button>
+                    <button id="btn-import" title="Restore progress from JSON">Import JSON</button>
+                    <input id="file-import" type="file" accept="application/json" hidden />
+                    <button id="btn-load-md" title="Manually pick local leetcode_questions.md">
+                        Load .md
+                    </button>
+                    <input id="file-md" type="file" accept=".md,text/markdown,text/plain" hidden />
+                </div>
+            </header>
+
+            <div class="stats" id="stats">
+                <span id="stat-text">Loading questions...</span>
+                <div class="bar">
+                    <span class="bar-done" id="bar-done"></span>
+                    <span class="bar-review" id="bar-review"></span>
+                    <span class="bar-redo" id="bar-redo"></span>
+                </div>
+            </div>
+
+            <div class="controls">
+                <input id="search" type="search" placeholder="Search problem or pattern..." />
+                <select id="f-status">
+                    <option value="all">Status: All</option>
+                    <option value="none">Not Started</option>
+                    <option value="done">Done</option>
+                    <option value="review">Review</option>
+                    <option value="redo">Redo</option>
+                </select>
+                <select id="f-diff">
+                    <option value="all">Difficulty: All</option>
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                </select>
+                <select id="f-tier">
+                    <option value="all">Tier: All</option>
+                    <option value="Core">Core</option>
+                    <option value="Common">Common</option>
+                    <option value="Occasional">Occasional</option>
+                </select>
+                <select id="f-pattern">
+                    <option value="all">Pattern: All</option>
+                </select>
+                <select id="f-sort">
+                    <option value="rank">Sort: Rank</option>
+                    <option value="pattern">Sort: Pattern</option>
+                    <option value="diff">Sort: Difficulty</option>
+                    <option value="status">Sort: Status</option>
+                </select>
+                <label class="toggle"><input id="f-top100" type="checkbox" /> Top 100</label>
+                <label class="toggle"><input id="f-blind" type="checkbox" /> Hide patterns</label>
+            </div>
+
+            <div class="table-wrap">
+                <table id="tbl">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Status</th>
+                            <th>Problem</th>
+                            <th class="cat-col">Category / Pattern</th>
+                            <th>Difficulty</th>
+                            <th>Asked</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody">
+                        <tr>
+                            <td colspan="6" class="msg">Loading leetcode_questions.md...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <script>
+            const RAW_MD_URL =
+                "https://raw.githubusercontent.com/pixelooz/practice-repository/main/leetcode_questions.md";
+            const STORAGE_KEY = "lc_tracker_status_v1";
+            const CACHE_MD_KEY = "lc_tracker_md_cache_v1";
+
+            const STATUSES = [
+                ["none", "Not Started"],
+                ["done", "Done"],
+                ["review", "Review"],
+                ["redo", "Redo"],
+            ];
+            const DIFF_ORDER = { Easy: 1, Medium: 2, Hard: 3, "": 4 };
+            const STATUS_ORDER = { redo: 1, review: 2, none: 3, done: 4 };
+
+            let problems = [];
+            let statusMap = loadStatuses();
+
+            function loadStatuses() {
+                try {
+                    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+                } catch {
+                    return {};
+                }
+            }
+
+            function saveStatuses() {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(statusMap));
+            }
+
+            function esc(s) {
+                return String(s).replace(
+                    /[&<>"']/g,
+                    (c) =>
+                        ({
+                            "&": "&amp;",
+                            "<": "&lt;",
+                            ">": "&gt;",
+                            '"': "&quot;",
+                            "'": "&#39;",
+                        })[c],
+                );
+            }
+
+            function extractTier(text) {
+                if (/\bcore\b/i.test(text)) return "Core";
+                if (/\bcommon\b/i.test(text)) return "Common";
+                if (/\boccasional\b/i.test(text) || text.includes("🧗")) return "Occasional";
+                return "";
+            }
+
+            function cleanHeading(raw) {
+                return raw
+                    .replace(/^#+\s*/, "")
+                    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+                    .replace(/[🔥🟢🟡🔴🧗⭐📌🎯]+/g, "")
+                    .replace(/\b(core|common|occasional)\b/gi, "")
+                    .replace(/^\d+[\.\)\-:\s]+/, "")
+                    .replace(/\(\s*\d+\s*problems?\s*\)/gi, "")
+                    .replace(/[\s·—–\-:|]+$/, "")
+                    .replace(/^[\s·—–\-:|]+/, "")
+                    .trim();
+            }
+
+            function parseMarkdown(md) {
+                const lines = md.split(/\r?\n/);
+                const bySlug = new Map();
+
+                let sectionTier = "";
+                let activeTier = "";
+                let activePattern = "";
+                let inTop100 = false;
+                let colMap = null;
+
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+
+                    // Track headings for section / tier / pattern context
+                    if (/^#{1,4}\s+/.test(line)) {
+                        colMap = null;
+                        const level = line.match(/^#+/)[0].length;
+                        inTop100 = /100\s+most-asked/i.test(line);
+
+                        const foundTier = extractTier(line);
+                        if (level <= 2) {
+                            if (foundTier) sectionTier = foundTier;
+                            activeTier = foundTier || sectionTier;
+                            activePattern = cleanHeading(line);
+                        } else {
+                            activeTier = foundTier || sectionTier;
+                            activePattern = cleanHeading(line);
+                        }
+                        continue;
+                    }
+
+                    // Detect markdown table rows
+                    if (!line.startsWith("|")) {
+                        colMap = null;
+                        continue;
+                    }
+
+                    const cells = line
+                        .split("|")
+                        .slice(1, -1)
+                        .map((c) => c.trim());
+                    if (!cells.length) continue;
+
+                    // Skip separator row | --- | :---: |
+                    if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+
+                    // Detect header row (no leetcode link in row)
+                    if (!/leetcode\.com\/problems\//i.test(line)) {
+                        const lower = cells.map((c) => c.toLowerCase());
+                        const probIdx = lower.findIndex((c) => c.includes("problem") || c.includes("title"));
+                        if (probIdx !== -1) {
+                            colMap = {
+                                rank: lower.findIndex((c) => c === "#" || c.includes("rank")),
+                                problem: probIdx,
+                                diff: lower.findIndex((c) => c.includes("diff")),
+                                asked: lower.findIndex((c) => c.includes("asked") || c.includes("freq")),
+                                pattern: lower.findIndex(
+                                    (c) => c.includes("pattern") || c.includes("category"),
+                                ),
+                            };
+                        }
+                        continue;
+                    }
+
+                    // Parse problem row
+                    const probCell =
+                        colMap && colMap.problem >= 0
+                            ? cells[colMap.problem]
+                            : cells.find((c) => /leetcode\.com\/problems\//i.test(c));
+                    if (!probCell) continue;
+
+                    const m = probCell.match(
+                        /\[([^\]]+)\]\((https?:\/\/leetcode\.com\/problems\/([^/?#)]+)[^)]*)\)/i,
+                    );
+                    if (!m) continue;
+
+                    const title = m[1].trim();
+                    const url = m[2].trim();
+                    const slug = m[3].toLowerCase();
+
+                    const rankRaw = colMap && colMap.rank >= 0 ? cells[colMap.rank] || "" : "";
+                    const rankNum = parseInt(rankRaw.replace(/[^\d]/g, ""), 10);
+                    const rank = Number.isFinite(rankNum) ? rankNum : 9999;
+
+                    const diffRaw = colMap && colMap.diff >= 0 ? cells[colMap.diff] || "" : cells.join(" ");
+                    const diffMatch = diffRaw.match(/\b(Easy|Medium|Hard)\b/i);
+                    const difficulty = diffMatch
+                        ? diffMatch[1][0].toUpperCase() + diffMatch[1].slice(1).toLowerCase()
+                        : "";
+
+                    const asked = colMap && colMap.asked >= 0 ? cells[colMap.asked] || "" : "";
+
+                    let pattern = "";
+                    if (colMap && colMap.pattern >= 0 && cells[colMap.pattern]) {
+                        pattern = cleanHeading(cells[colMap.pattern]);
+                    } else if (
+                        !inTop100 &&
+                        activePattern &&
+                        !/^(index|how the data|how to use)/i.test(activePattern)
+                    ) {
+                        pattern = activePattern;
+                    }
+
+                    let item = bySlug.get(slug);
+                    if (!item) {
+                        item = {
+                            slug,
+                            title,
+                            url,
+                            rank,
+                            difficulty,
+                            asked,
+                            tier: inTop100 ? "" : activeTier,
+                            patterns: new Set(),
+                            isTop100: inTop100,
+                        };
+                        bySlug.set(slug, item);
+                    } else {
+                        if (rank < item.rank) item.rank = rank;
+                        if (!item.difficulty && difficulty) item.difficulty = difficulty;
+                        if (!item.asked && asked) item.asked = asked;
+                        if (!item.tier && !inTop100 && activeTier) item.tier = activeTier;
+                        if (inTop100) item.isTop100 = true;
+                    }
+
+                    if (pattern) item.patterns.add(pattern);
+                }
+
+                return [...bySlug.values()].map((p) => ({
+                    ...p,
+                    patterns: [...p.patterns],
+                }));
+            }
+
+            function populatePatternFilter() {
+                const sel = document.getElementById("f-pattern");
+                const allPatterns = [...new Set(problems.flatMap((p) => p.patterns))].sort((a, b) =>
+                    a.localeCompare(b),
+                );
+                sel.innerHTML =
+                    `<option value="all">Pattern: All (${allPatterns.length})</option>` +
+                    allPatterns.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+            }
+
+            function getFiltered() {
+                const q = document.getElementById("search").value.trim().toLowerCase();
+                const fStatus = document.getElementById("f-status").value;
+                const fDiff = document.getElementById("f-diff").value;
+                const fTier = document.getElementById("f-tier").value;
+                const fPat = document.getElementById("f-pattern").value;
+                const fTop100 = document.getElementById("f-top100").checked;
+                const fSort = document.getElementById("f-sort").value;
+
+                let list = problems.filter((p) => {
+                    const st = statusMap[p.slug] || "none";
+                    if (fStatus !== "all" && st !== fStatus) return false;
+                    if (fDiff !== "all" && p.difficulty !== fDiff) return false;
+                    if (fTier !== "all" && p.tier !== fTier) return false;
+                    if (fPat !== "all" && !p.patterns.includes(fPat)) return false;
+                    if (fTop100 && !p.isTop100) return false;
+                    if (q) {
+                        const hay = (p.title + " " + p.patterns.join(" ") + " " + p.tier).toLowerCase();
+                        if (!hay.includes(q)) return false;
+                    }
+                    return true;
+                });
+
+                list.sort((a, b) => {
+                    if (fSort === "pattern") {
+                        return (
+                            (a.patterns[0] || "zzz").localeCompare(b.patterns[0] || "zzz") || a.rank - b.rank
+                        );
+                    }
+                    if (fSort === "diff") {
+                        return DIFF_ORDER[a.difficulty] - DIFF_ORDER[b.difficulty] || a.rank - b.rank;
+                    }
+                    if (fSort === "status") {
+                        const sa = STATUS_ORDER[statusMap[a.slug] || "none"];
+                        const sb = STATUS_ORDER[statusMap[b.slug] || "none"];
+                        return sa - sb || a.rank - b.rank;
+                    }
+                    return a.rank - b.rank;
+                });
+
+                return list;
+            }
+
+            function updateStats(filtered) {
+                const total = problems.length;
+                let done = 0,
+                    review = 0,
+                    redo = 0;
+                for (const p of problems) {
+                    const s = statusMap[p.slug] || "none";
+                    if (s === "done") done++;
+                    else if (s === "review") review++;
+                    else if (s === "redo") redo++;
+                }
+                const pct = (n) => (total ? ((n / total) * 100).toFixed(1) + "%" : "0%");
+                document.getElementById("stat-text").textContent =
+                    `Showing ${filtered.length} / ${total} · Done: ${done} · Review: ${review} · Redo: ${redo}`;
+                document.getElementById("bar-done").style.width = pct(done);
+                document.getElementById("bar-review").style.width = pct(review);
+                document.getElementById("bar-redo").style.width = pct(redo);
+            }
+
+            function render() {
+                const list = getFiltered();
+                updateStats(list);
+                const tbody = document.getElementById("tbody");
+
+                if (!list.length) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="msg">No matching problems.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = list
+                    .map((p) => {
+                        const st = statusMap[p.slug] || "none";
+                        const options = STATUSES.map(
+                            ([val, label]) =>
+                                `<option value="${val}"${val === st ? " selected" : ""}>${label}</option>`,
+                        ).join("");
+                        const tierBadge = p.tier ? `<span class="tier-word">${esc(p.tier)}</span>` : "";
+                        const patText = esc(p.patterns.join(" · ") || "—");
+
+                        return `
+          <tr>
+            <td class="rank">${p.rank < 9999 ? "#" + p.rank : "—"}</td>
+            <td>
+              <select class="status-select status-${st}" data-slug="${esc(p.slug)}">
+                ${options}
+              </select>
+            </td>
+            <td class="prob-cell">
+              <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a>
+            </td>
+            <td class="cat-col cat-inline">${tierBadge}${patText}</td>
+            <td class="diff-${esc(p.difficulty)}">${esc(p.difficulty || "—")}</td>
+            <td class="asked">${esc(p.asked || "—")}</td>
+          </tr>
+        `;
+                    })
+                    .join("");
+            }
+
+            async function loadMarkdownSource() {
+                // 1. Try local sibling file (works on GitHub Pages or local HTTP server)
+                try {
+                    const res = await fetch("./leetcode_questions.md", { cache: "no-cache" });
+                    if (res.ok) {
+                        const text = await res.text();
+                        localStorage.setItem(CACHE_MD_KEY, text);
+                        return text;
+                    }
+                } catch (_) {}
+
+                // 2. Fallback to GitHub raw URL (works when opened directly via file://)
+                try {
+                    const res = await fetch(RAW_MD_URL, { cache: "no-cache" });
+                    if (res.ok) {
+                        const text = await res.text();
+                        localStorage.setItem(CACHE_MD_KEY, text);
+                        return text;
+                    }
+                } catch (_) {}
+
+                // 3. Offline fallback to last cached Markdown
+                const cached = localStorage.getItem(CACHE_MD_KEY);
+                if (cached) return cached;
+
+                throw new Error(
+                    "Could not load leetcode_questions.md. Click 'Load .md' above to select it manually.",
+                );
+            }
+
+            function initFromMarkdown(md) {
+                problems = parseMarkdown(md);
+                populatePatternFilter();
+                render();
+            }
+
+            // Event listeners
+            document.getElementById("tbody").addEventListener("change", (e) => {
+                if (!e.target.matches(".status-select")) return;
+                const slug = e.target.dataset.slug;
+                const val = e.target.value;
+                if (val === "none") delete statusMap[slug];
+                else statusMap[slug] = val;
+                saveStatuses();
+                e.target.className = `status-select status-${val}`;
+                updateStats(getFiltered());
+            });
+
+            for (const id of ["search", "f-status", "f-diff", "f-tier", "f-pattern", "f-sort", "f-top100"]) {
+                document.getElementById(id).addEventListener("input", render);
+                document.getElementById(id).addEventListener("change", render);
+            }
+
+            document.getElementById("f-blind").addEventListener("change", (e) => {
+                document.getElementById("tbl").classList.toggle("blind", e.target.checked);
+            });
+
+            document.getElementById("btn-export").addEventListener("click", () => {
+                const blob = new Blob([JSON.stringify(statusMap, null, 2)], { type: "application/json" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = "leetcode_progress.json";
+                a.click();
+                URL.revokeObjectURL(a.href);
+            });
+
+            document.getElementById("btn-import").addEventListener("click", () => {
+                document.getElementById("file-import").click();
+            });
+
+            document.getElementById("file-import").addEventListener("change", async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                try {
+                    statusMap = JSON.parse(await file.text());
+                    saveStatuses();
+                    render();
+                } catch {
+                    alert("Invalid JSON file.");
+                }
+                e.target.value = "";
+            });
+
+            document.getElementById("btn-load-md").addEventListener("click", () => {
+                document.getElementById("file-md").click();
+            });
+
+            document.getElementById("file-md").addEventListener("change", async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const text = await file.text();
+                localStorage.setItem(CACHE_MD_KEY, text);
+                initFromMarkdown(text);
+                e.target.value = "";
+            });
+
+            loadMarkdownSource()
+                .then(initFromMarkdown)
+                .catch((err) => {
+                    document.getElementById("tbody").innerHTML =
+                        `<tr><td colspan="6" class="msg">${esc(err.message)}</td></tr>`;
+                });
+        </script>
+    </body>
+</html>
