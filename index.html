@@ -39,7 +39,7 @@
             }
 
             .wrap {
-                max-width: 1180px;
+                max-width: 1220px;
                 margin: 0 auto;
                 padding: 20px 16px 60px;
             }
@@ -185,7 +185,13 @@
                 color: var(--muted);
                 font-variant-numeric: tabular-nums;
                 white-space: nowrap;
-                width: 58px;
+                width: 112px;
+            }
+
+            .fire {
+                margin-left: 5px;
+                font-size: 12px;
+                letter-spacing: -1px;
             }
 
             .prob-cell a {
@@ -206,11 +212,23 @@
                 font-size: 11px;
                 text-transform: uppercase;
                 letter-spacing: 0.04em;
-                color: var(--muted);
                 margin-right: 6px;
-                padding: 1px 5px;
+                padding: 1px 6px;
                 border: 1px solid var(--border);
                 border-radius: 4px;
+                white-space: nowrap;
+            }
+            .tier-Core {
+                color: #58a6ff;
+                border-color: #58a6ff55;
+            }
+            .tier-Common {
+                color: #e3b341;
+                border-color: #e3b34155;
+            }
+            .tier-Occasional {
+                color: #a371f7;
+                border-color: #a371f755;
             }
 
             .blind .cat-col {
@@ -296,7 +314,7 @@
             </div>
 
             <div class="controls">
-                <input id="search" type="search" placeholder="Search problem or pattern..." />
+                <input id="search" type="search" placeholder="Search problem, pattern, or tier..." />
                 <select id="f-status">
                     <option value="all">Status: All</option>
                     <option value="none">Not Started</option>
@@ -312,9 +330,6 @@
                 </select>
                 <select id="f-tier">
                     <option value="all">Tier: All</option>
-                    <option value="Core">Core</option>
-                    <option value="Common">Common</option>
-                    <option value="Occasional">Occasional</option>
                 </select>
                 <select id="f-pattern">
                     <option value="all">Pattern: All</option>
@@ -333,7 +348,7 @@
                 <table id="tbl">
                     <thead>
                         <tr>
-                            <th>#</th>
+                            <th>Rank</th>
                             <th>Status</th>
                             <th>Problem</th>
                             <th class="cat-col">Category / Pattern</th>
@@ -364,6 +379,7 @@
             ];
             const DIFF_ORDER = { Easy: 1, Medium: 2, Hard: 3, "": 4 };
             const STATUS_ORDER = { redo: 1, review: 2, none: 3, done: 4 };
+            const TIER_PRIORITY = { Core: 1, Common: 2, Occasional: 3, "": 4 };
 
             let problems = [];
             let statusMap = loadStatuses();
@@ -394,11 +410,25 @@
                 );
             }
 
-            function extractTier(text) {
-                if (/\bcore\b/i.test(text)) return "Core";
-                if (/\bcommon\b/i.test(text)) return "Common";
-                if (/\boccasional\b/i.test(text) || text.includes("🧗")) return "Occasional";
-                return "";
+            // Strict, monotonic fire emojis derived directly from global #rank
+            // Matches file legend: 🔥🔥🔥 top 100 · 🔥🔥 top 400 · 🔥 top 1,000
+            function getFireForRank(rank) {
+                if (!Number.isFinite(rank) || rank <= 0 || rank > 1000) return "";
+                if (rank <= 100) return "🔥🔥🔥";
+                if (rank <= 400) return "🔥🔥";
+                return "🔥";
+            }
+
+            // Returns a tier ONLY if a single unambiguous tier is mentioned
+            function extractSingleTier(text) {
+                const hasCore = /\bcore\b/i.test(text);
+                const hasCommon = /\bcommon\b/i.test(text);
+                const hasOcc = /\boccasional\b/i.test(text) || text.includes("🧗");
+                const count = (hasCore ? 1 : 0) + (hasCommon ? 1 : 0) + (hasOcc ? 1 : 0);
+                if (count !== 1) return "";
+                if (hasCore) return "Core";
+                if (hasCommon) return "Common";
+                return "Occasional";
             }
 
             function cleanHeading(raw) {
@@ -414,26 +444,75 @@
                     .trim();
             }
 
+            function normKey(name) {
+                return cleanHeading(name)
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, " ")
+                    .trim();
+            }
+
             function parseMarkdown(md) {
                 const lines = md.split(/\r?\n/);
                 const bySlug = new Map();
+                const patternTierMap = new Map();
 
+                let inIntro = true;
+                let inPatternIndex = false;
+                let inTop100 = false;
+                let indexTier = "";
                 let sectionTier = "";
                 let activeTier = "";
                 let activePattern = "";
-                let inTop100 = false;
                 let colMap = null;
 
                 for (const rawLine of lines) {
                     const line = rawLine.trim();
 
-                    // Track headings for section / tier / pattern context
+                    // Headings
                     if (/^#{1,4}\s+/.test(line)) {
                         colMap = null;
                         const level = line.match(/^#+/)[0].length;
-                        inTop100 = /100\s+most-asked/i.test(line);
+                        const headingText = line.replace(/^#+\s*/, "");
 
-                        const foundTier = extractTier(line);
+                        if (/^(index|how the data|how to use)/i.test(headingText)) {
+                            inIntro = true;
+                            inPatternIndex = false;
+                            inTop100 = false;
+                            continue;
+                        }
+
+                        if (/pattern\s+based\s+index/i.test(headingText)) {
+                            inIntro = false;
+                            inPatternIndex = true;
+                            inTop100 = false;
+                            indexTier = "";
+                            continue;
+                        }
+
+                        if (/100\s+most-asked/i.test(headingText)) {
+                            inIntro = false;
+                            inPatternIndex = false;
+                            inTop100 = true;
+                            continue;
+                        }
+
+                        inIntro = false;
+                        inTop100 = false;
+
+                        const foundTier = extractSingleTier(line);
+                        if (inPatternIndex) {
+                            if (level <= 2) {
+                                // Left Pattern Based Index into main pattern sections
+                                inPatternIndex = false;
+                                if (foundTier) sectionTier = foundTier;
+                                activeTier = foundTier || sectionTier;
+                                activePattern = cleanHeading(line);
+                            } else if (foundTier) {
+                                indexTier = foundTier;
+                            }
+                            continue;
+                        }
+
                         if (level <= 2) {
                             if (foundTier) sectionTier = foundTier;
                             activeTier = foundTier || sectionTier;
@@ -442,31 +521,71 @@
                             activeTier = foundTier || sectionTier;
                             activePattern = cleanHeading(line);
                         }
+
+                        if (activePattern && activeTier) {
+                            patternTierMap.set(normKey(activePattern), activeTier);
+                        }
                         continue;
                     }
 
-                    // Detect markdown table rows
+                    if (inIntro) continue;
+
+                    // Parse Pattern Based Index to map every pattern -> tier
+                    if (inPatternIndex) {
+                        const lineTier = extractSingleTier(line);
+                        if (line.startsWith("|")) {
+                            const cells = line
+                                .split("|")
+                                .slice(1, -1)
+                                .map((c) => c.trim());
+                            const linkCell = cells.find((c) => /\[[^\]]+\]\(#[^)]+\)/.test(c));
+                            if (linkCell) {
+                                const m = linkCell.match(/\[([^\]]+)\]\(#[^)]+\)/);
+                                const t = lineTier || indexTier;
+                                if (m && t) patternTierMap.set(normKey(m[1]), t);
+                            }
+                        } else {
+                            const m = line.match(/\[([^\]]+)\]\(#[^)]+\)/);
+                            if (m) {
+                                const t = lineTier || indexTier;
+                                if (t) patternTierMap.set(normKey(m[1]), t);
+                            } else if (lineTier && line.length < 80) {
+                                indexTier = lineTier;
+                            }
+                        }
+                        continue;
+                    }
+
+                    // Non-table metadata line right under a pattern heading (e.g. "**Core** · 12 problems")
                     if (!line.startsWith("|")) {
                         colMap = null;
+                        if (!inTop100 && line && line.length < 120) {
+                            const metaTier = extractSingleTier(line);
+                            if (metaTier) {
+                                activeTier = metaTier;
+                                if (activePattern) patternTierMap.set(normKey(activePattern), metaTier);
+                            }
+                        }
                         continue;
                     }
 
+                    // Markdown table rows
                     const cells = line
                         .split("|")
                         .slice(1, -1)
                         .map((c) => c.trim());
                     if (!cells.length) continue;
-
-                    // Skip separator row | --- | :---: |
                     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
 
-                    // Detect header row (no leetcode link in row)
+                    // Header row detection (prioritize #rank over local #)
                     if (!/leetcode\.com\/problems\//i.test(line)) {
                         const lower = cells.map((c) => c.toLowerCase());
                         const probIdx = lower.findIndex((c) => c.includes("problem") || c.includes("title"));
                         if (probIdx !== -1) {
+                            let rankIdx = lower.findIndex((c) => c.includes("rank"));
+                            if (rankIdx === -1) rankIdx = lower.findIndex((c) => c === "#");
                             colMap = {
-                                rank: lower.findIndex((c) => c === "#" || c.includes("rank")),
+                                rank: rankIdx,
                                 problem: probIdx,
                                 diff: lower.findIndex((c) => c.includes("diff")),
                                 asked: lower.findIndex((c) => c.includes("asked") || c.includes("freq")),
@@ -478,7 +597,7 @@
                         continue;
                     }
 
-                    // Parse problem row
+                    // Problem row
                     const probCell =
                         colMap && colMap.problem >= 0
                             ? cells[colMap.problem]
@@ -495,7 +614,8 @@
                     const slug = m[3].toLowerCase();
 
                     const rankRaw = colMap && colMap.rank >= 0 ? cells[colMap.rank] || "" : "";
-                    const rankNum = parseInt(rankRaw.replace(/[^\d]/g, ""), 10);
+                    const rankMatch = rankRaw.match(/#?\s*(\d+)/);
+                    const rankNum = rankMatch ? parseInt(rankMatch[1], 10) : NaN;
                     const rank = Number.isFinite(rankNum) ? rankNum : 9999;
 
                     const diffRaw = colMap && colMap.diff >= 0 ? cells[colMap.diff] || "" : cells.join(" ");
@@ -509,13 +629,15 @@
                     let pattern = "";
                     if (colMap && colMap.pattern >= 0 && cells[colMap.pattern]) {
                         pattern = cleanHeading(cells[colMap.pattern]);
-                    } else if (
-                        !inTop100 &&
-                        activePattern &&
-                        !/^(index|how the data|how to use)/i.test(activePattern)
-                    ) {
+                    } else if (!inTop100 && activePattern) {
                         pattern = activePattern;
                     }
+
+                    const rowTier = !inTop100
+                        ? activeTier || (pattern ? patternTierMap.get(normKey(pattern)) || "" : "")
+                        : pattern
+                          ? patternTierMap.get(normKey(pattern)) || ""
+                          : "";
 
                     let item = bySlug.get(slug);
                     if (!item) {
@@ -526,36 +648,65 @@
                             rank,
                             difficulty,
                             asked,
-                            tier: inTop100 ? "" : activeTier,
+                            tier: rowTier,
                             patterns: new Set(),
-                            isTop100: inTop100,
+                            isTop100: inTop100 || rank <= 100,
                         };
                         bySlug.set(slug, item);
                     } else {
                         if (rank < item.rank) item.rank = rank;
                         if (!item.difficulty && difficulty) item.difficulty = difficulty;
                         if (!item.asked && asked) item.asked = asked;
-                        if (!item.tier && !inTop100 && activeTier) item.tier = activeTier;
-                        if (inTop100) item.isTop100 = true;
+                        if (rowTier && (!item.tier || TIER_PRIORITY[rowTier] < TIER_PRIORITY[item.tier])) {
+                            item.tier = rowTier;
+                        }
+                        if (inTop100 || rank <= 100) item.isTop100 = true;
                     }
 
                     if (pattern) item.patterns.add(pattern);
                 }
 
-                return [...bySlug.values()].map((p) => ({
-                    ...p,
-                    patterns: [...p.patterns],
-                }));
+                // Final pass: backfill tier from patternTierMap for any problem still missing it
+                return [...bySlug.values()].map((p) => {
+                    const patterns = [...p.patterns];
+                    let tier = p.tier;
+                    if (!tier) {
+                        for (const pat of patterns) {
+                            const mapped = patternTierMap.get(normKey(pat));
+                            if (mapped && (!tier || TIER_PRIORITY[mapped] < TIER_PRIORITY[tier])) {
+                                tier = mapped;
+                            }
+                        }
+                    }
+                    return {
+                        ...p,
+                        tier,
+                        patterns,
+                        fire: getFireForRank(p.rank),
+                    };
+                });
             }
 
-            function populatePatternFilter() {
-                const sel = document.getElementById("f-pattern");
+            function populateFilters() {
+                const patSel = document.getElementById("f-pattern");
                 const allPatterns = [...new Set(problems.flatMap((p) => p.patterns))].sort((a, b) =>
                     a.localeCompare(b),
                 );
-                sel.innerHTML =
+                patSel.innerHTML =
                     `<option value="all">Pattern: All (${allPatterns.length})</option>` +
                     allPatterns.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
+
+                const counts = { Core: 0, Common: 0, Occasional: 0 };
+                for (const p of problems) {
+                    if (counts[p.tier] !== undefined) counts[p.tier]++;
+                }
+                const tierSel = document.getElementById("f-tier");
+                tierSel.innerHTML = `
+        <option value="all">Tier: All</option>
+        <option value="Core">Core (${counts.Core})</option>
+        <option value="Common">Common (${counts.Common})</option>
+        <option value="Occasional">Occasional (${counts.Occasional})</option>
+      `;
             }
 
             function getFiltered() {
@@ -567,7 +718,7 @@
                 const fTop100 = document.getElementById("f-top100").checked;
                 const fSort = document.getElementById("f-sort").value;
 
-                let list = problems.filter((p) => {
+                const list = problems.filter((p) => {
                     const st = statusMap[p.slug] || "none";
                     if (fStatus !== "all" && st !== fStatus) return false;
                     if (fDiff !== "all" && p.difficulty !== fDiff) return false;
@@ -637,12 +788,16 @@
                             ([val, label]) =>
                                 `<option value="${val}"${val === st ? " selected" : ""}>${label}</option>`,
                         ).join("");
-                        const tierBadge = p.tier ? `<span class="tier-word">${esc(p.tier)}</span>` : "";
+                        const tierBadge = p.tier
+                            ? `<span class="tier-word tier-${esc(p.tier)}">${esc(p.tier)}</span>`
+                            : "";
                         const patText = esc(p.patterns.join(" · ") || "—");
+                        const rankText = p.rank < 9999 ? `#${p.rank}` : "—";
+                        const fireHtml = p.fire ? `<span class="fire">${p.fire}</span>` : "";
 
                         return `
           <tr>
-            <td class="rank">${p.rank < 9999 ? "#" + p.rank : "—"}</td>
+            <td class="rank">${rankText}${fireHtml}</td>
             <td>
               <select class="status-select status-${st}" data-slug="${esc(p.slug)}">
                 ${options}
@@ -661,7 +816,6 @@
             }
 
             async function loadMarkdownSource() {
-                // 1. Try local sibling file (works on GitHub Pages or local HTTP server)
                 try {
                     const res = await fetch("./leetcode_questions.md", { cache: "no-cache" });
                     if (res.ok) {
@@ -671,7 +825,6 @@
                     }
                 } catch (_) {}
 
-                // 2. Fallback to GitHub raw URL (works when opened directly via file://)
                 try {
                     const res = await fetch(RAW_MD_URL, { cache: "no-cache" });
                     if (res.ok) {
@@ -681,7 +834,6 @@
                     }
                 } catch (_) {}
 
-                // 3. Offline fallback to last cached Markdown
                 const cached = localStorage.getItem(CACHE_MD_KEY);
                 if (cached) return cached;
 
@@ -692,7 +844,7 @@
 
             function initFromMarkdown(md) {
                 problems = parseMarkdown(md);
-                populatePatternFilter();
+                populateFilters();
                 render();
             }
 
@@ -708,8 +860,8 @@
                 updateStats(getFiltered());
             });
 
-            for (const id of ["search", "f-status", "f-diff", "f-tier", "f-pattern", "f-sort", "f-top100"]) {
-                document.getElementById(id).addEventListener("input", render);
+            document.getElementById("search").addEventListener("input", render);
+            for (const id of ["f-status", "f-diff", "f-tier", "f-pattern", "f-sort", "f-top100"]) {
                 document.getElementById(id).addEventListener("change", render);
             }
 
