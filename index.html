@@ -904,7 +904,7 @@
                         "",
                     )
                     .replace(/^\*{0,2}(core|common|occasional)\*{0,2}[\s·—–\-:|]+/gi, "")
-                    .replace(/^\d+[\.\)\-:\s]+/, "")
+                    .replace(/^\d+[\.\)\-:]\s*/, "")
                     .replace(/\(\s*\d+\s*problems?\s*\)/gi, "")
                     .replace(/[*_`]+/g, "")
                     .replace(/[\s·—–\-:|]+$/, "")
@@ -929,6 +929,7 @@
                 let inTop100 = false;
                 let indexTier = "";
                 let sectionTier = "";
+                let h2Tier = "";
                 let activeTier = "";
                 let activePattern = "";
                 let colMap = null;
@@ -978,14 +979,17 @@
 
                         if (isTierGroupHeading(line) && foundTier) {
                             sectionTier = foundTier;
+                            h2Tier = foundTier;
                             activeTier = foundTier;
                             activePattern = "";
                         } else {
+                            if (level <= 2) h2Tier = foundTier;
                             activePattern = cleanHeading(line);
                             const mappedTier = activePattern
                                 ? patternTierMap.get(normKey(activePattern)) || ""
                                 : "";
-                            activeTier = foundTier || mappedTier || sectionTier;
+                            const inheritedTier = level >= 3 ? h2Tier || sectionTier : sectionTier;
+                            activeTier = foundTier || mappedTier || inheritedTier;
                             if (activePattern && activeTier) {
                                 patternTierMap.set(normKey(activePattern), activeTier);
                             }
@@ -1075,8 +1079,8 @@
                     const slug = m[3].toLowerCase();
 
                     const rankRaw = colMap && colMap.rank >= 0 ? cells[colMap.rank] || "" : "";
-                    const rankMatch = rankRaw.match(/#?\s*(\d+)/);
-                    const rankNum = rankMatch ? parseInt(rankMatch[1], 10) : NaN;
+                    const rankMatch = rankRaw.match(/#?\s*(\d[\d,]*)/);
+                    const rankNum = rankMatch ? parseInt(rankMatch[1].replace(/,/g, ""), 10) : NaN;
                     const rank = Number.isFinite(rankNum) ? rankNum : 9999;
 
                     const diffRaw = colMap && colMap.diff >= 0 ? cells[colMap.diff] || "" : cells.join(" ");
@@ -1171,6 +1175,10 @@
 
             function getDueProblems(now = Date.now()) {
                 return problems.filter((p) => getDueInfo(p.slug, now).isDue);
+            }
+
+            function getRenderedRowCount() {
+                return document.getElementById("tbody").querySelectorAll("tr.prob-tr").length;
             }
 
             function getFiltered() {
@@ -1319,7 +1327,7 @@
       `;
             }
 
-            function updateStats(filtered) {
+            function updateStats(shownCount) {
                 const now = Date.now();
                 const total = problems.length;
                 let done = 0,
@@ -1339,7 +1347,7 @@
                 const duePart = due ? ` · Due: ${due}` : "";
                 const notePart = noted ? ` · Notes: ${noted}` : "";
                 document.getElementById("stat-text").textContent =
-                    `Showing ${filtered.length} / ${total} · Done: ${done} · Review: ${review} · Redo: ${redo}${duePart}${notePart}`;
+                    `Showing ${shownCount} / ${total} · Done: ${done} · Review: ${review} · Redo: ${redo}${duePart}${notePart}`;
                 document.getElementById("bar-done").style.width = pct(done);
                 document.getElementById("bar-review").style.width = pct(review);
                 document.getElementById("bar-redo").style.width = pct(redo);
@@ -1493,7 +1501,7 @@
                 lastRenderedDayKey = localDayKey(Date.now());
                 const now = Date.now();
                 const list = getFiltered();
-                updateStats(list);
+                updateStats(list.length);
                 const tbody = document.getElementById("tbody");
 
                 if (!list.length) {
@@ -1582,6 +1590,8 @@
             }
 
             function initFromMarkdown(md) {
+                clearPick();
+                openNoteSlug = null;
                 problems = parseMarkdown(md);
                 populateFilters();
                 applyUiState(loadUiState());
@@ -1604,7 +1614,7 @@
                 saveStatuses();
                 saveTimestamps();
                 syncRowStatusCell(slug, e.target);
-                updateStats(getFiltered());
+                updateStats(getRenderedRowCount());
             });
 
             // Inline note button, due pill reset, clear, close
@@ -1626,7 +1636,7 @@
                         const row = duePill.closest("tr.prob-tr");
                         const sel = row ? row.querySelector(".status-select") : null;
                         if (sel) syncRowStatusCell(slug, sel);
-                        updateStats(getFiltered());
+                        updateStats(getRenderedRowCount());
                     }
                     return;
                 }
@@ -1661,7 +1671,7 @@
                     }
                     const savedLabel = noteRow ? noteRow.querySelector(".note-saved") : null;
                     if (savedLabel) savedLabel.textContent = "Cleared · Esc to close";
-                    updateStats(getFiltered());
+                    updateStats(getRenderedRowCount());
                 }
             });
 
@@ -1687,7 +1697,7 @@
                 const savedLabel = noteRow ? noteRow.querySelector(".note-saved") : null;
                 if (savedLabel)
                     savedLabel.textContent = hasContent ? "Saved · Esc to close" : "Empty · Esc to close";
-                updateStats(getFiltered());
+                updateStats(getRenderedRowCount());
             });
 
             // Escape closes active note drawer
@@ -1705,7 +1715,6 @@
                         statusSel.value = "all";
                     } else {
                         statusSel.value = "due";
-                        // If other active filters hide all due items, clear those filters so due items show immediately
                         if (getFiltered().length === 0 && getDueProblems().length > 0) {
                             document.getElementById("search").value = "";
                             document.getElementById("f-diff").value = "all";
